@@ -17,8 +17,8 @@ import { TRANSLATIONS, type Lang } from '../i18n/translations.ts';
 import type { LobbySummaryDTO, RoomDTO, UserDTO } from '../types/client.ts';
 import { AvatarGlyph } from './BrandMark.tsx';
 
-const HERO_IMG = '/src/assets/images/ludo_hero_arena_1797670698113.jpg';
-const TROPHY_IMG = '/src/assets/images/ludo_trophy_crest_1797670698531.jpg';
+import HERO_IMG from '../assets/images/ludo_hero_arena_1797670698113.jpg';
+import TROPHY_IMG from '../assets/images/ludo_trophy_crest_1797670698531.jpg';
 
 export function LobbyView({
   lang,

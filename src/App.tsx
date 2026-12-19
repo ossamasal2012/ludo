@@ -14,7 +14,7 @@ import {
 } from './game/types.ts';
 import { TRANSLATIONS, type Lang } from './i18n/translations.ts';
 import { logOutFirebase, signInWithGoogle } from './lib/firebase.ts';
-import { apiRequest, disconnectSocket, getSocket } from './services/api.ts';
+import { apiRequest, checkBackendAvailable, disconnectSocket, getSocket } from './services/api.ts';
 import { soundEngine } from './utils/audio.ts';
 import type { ChatMessageDTO, LobbySummaryDTO, RoomDTO, UserDTO } from './types/client.ts';
 import { AvatarGlyph, BrandEmblem } from './components/BrandMark.tsx';
@@ -55,6 +55,7 @@ export default function App() {
   const [user, setUser] = useState<UserDTO | null>(null);
   const [summary, setSummary] = useState<LobbySummaryDTO | null>(null);
   const [onlineCount, setOnlineCount] = useState(0);
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
 
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -121,10 +122,15 @@ export default function App() {
     }
   }, []);
 
-  // Initial auth bootstrap
+  // Initial backend availability & auth bootstrap
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const available = await checkBackendAvailable();
+      if (cancelled) return;
+      setBackendOnline(available);
+      if (!available) return;
+
       try {
         const res = await apiRequest<{ user: UserDTO | null }>('/api/auth/me');
         if (!cancelled && res.user) {
@@ -145,8 +151,21 @@ export default function App() {
     };
   }, [loadSummary]);
 
-  // Setup Socket.IO real-time listeners
+  const requireBackend = useCallback((): boolean => {
+    if (backendOnline === false) {
+      notify(
+        lang === 'ar'
+          ? 'هذه النسخة مستضافة كموقع ثابت (مثل GitHub Pages). يمكنك اللعب ضد الكمبيوتر أو محلياً، أما اللعب أونلاين فيتطلب تشغيل الخادم.'
+          : 'This copy is on a static host (e.g. GitHub Pages). VS AI & Local Play work here; online play requires running the backend server.'
+      );
+      return false;
+    }
+    return true;
+  }, [backendOnline, lang, notify]);
+
+  // Setup Socket.IO real-time listeners only when backend is live
   useEffect(() => {
+    if (backendOnline !== true) return;
     let active = true;
     (async () => {
       const socket = await getSocket();
@@ -246,7 +265,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user?.id, lang, loadSummary, notify]);
+  }, [backendOnline, user?.id, lang, loadSummary, notify]);
 
   // Handle ?room=CODE invite links and ?autostart=1
   useEffect(() => {
@@ -784,7 +803,9 @@ export default function App() {
           ) : (
             <button
               type="button"
-              onClick={() => setAuthModalOpen(true)}
+              onClick={() => {
+                if (requireBackend()) setAuthModalOpen(true);
+              }}
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap shrink-0"
             >
               {t.signIn}
@@ -801,9 +822,21 @@ export default function App() {
             user={user}
             summary={summary}
             onlineCount={onlineCount}
-            onQuickMatch={() => (user ? setQuickMatchOpen(true) : setAuthModalOpen(true))}
-            onCreateRoom={() => (user ? setCreateRoomOpen(true) : setAuthModalOpen(true))}
-            onJoinByCode={() => (user ? setJoinRoomOpen(true) : setAuthModalOpen(true))}
+            onQuickMatch={() => {
+              if (!requireBackend()) return;
+              if (user) setQuickMatchOpen(true);
+              else setAuthModalOpen(true);
+            }}
+            onCreateRoom={() => {
+              if (!requireBackend()) return;
+              if (user) setCreateRoomOpen(true);
+              else setAuthModalOpen(true);
+            }}
+            onJoinByCode={() => {
+              if (!requireBackend()) return;
+              if (user) setJoinRoomOpen(true);
+              else setAuthModalOpen(true);
+            }}
             onLocalPlay={() => setSetupModal('local')}
             onVsAi={() => setSetupModal('ai')}
             onJoinRoom={(r) => handleJoinOnlineRoom(r.code).catch(() => {})}

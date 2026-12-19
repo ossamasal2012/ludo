@@ -1,6 +1,26 @@
 import { io, type Socket } from 'socket.io-client';
 import { getFirebaseIdTokenIfSignedIn } from '../lib/firebase.ts';
 
+let backendAvailableCache: boolean | null = null;
+
+export async function checkBackendAvailable(): Promise<boolean> {
+  if (backendAvailableCache !== null) return backendAvailableCache;
+  try {
+    const res = await fetch('/api/health', { credentials: 'include' });
+    const ct = res.headers.get('content-type') ?? '';
+    if (!res.ok || !ct.includes('application/json')) {
+      backendAvailableCache = false;
+      return false;
+    }
+    const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+    backendAvailableCache = Boolean(data?.ok);
+    return backendAvailableCache;
+  } catch {
+    backendAvailableCache = false;
+    return false;
+  }
+}
+
 export async function apiRequest<T = unknown>(
   url: string,
   options: RequestInit = {}
@@ -9,9 +29,13 @@ export async function apiRequest<T = unknown>(
   if (typeof options.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const fbToken = await getFirebaseIdTokenIfSignedIn();
-  if (fbToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${fbToken}`);
+  try {
+    const fbToken = await getFirebaseIdTokenIfSignedIn();
+    if (fbToken && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${fbToken}`);
+    }
+  } catch {
+    // Ignore Firebase auth initialization issues on unauthorized static domains
   }
 
   const res = await fetch(url, {
@@ -35,7 +59,12 @@ export async function getSocket(forceReconnect = false): Promise<Socket> {
     socketInstance = null;
   }
   if (!socketInstance) {
-    const fbToken = await getFirebaseIdTokenIfSignedIn();
+    let fbToken: string | null = null;
+    try {
+      fbToken = await getFirebaseIdTokenIfSignedIn();
+    } catch {
+      fbToken = null;
+    }
     socketInstance = io({
       path: '/socket.io/',
       withCredentials: true,

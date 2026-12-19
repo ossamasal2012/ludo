@@ -37,3 +37,18 @@ npx tsx --test src/game/rules.test.ts src/game/ai.test.ts
 - `npm run build` — Builds the client bundle to `dist/`.
 - `npm run start` — Starts the production server.
 - `npm run lint` — Type-checks the project with `tsc --noEmit`.
+
+## Deployment
+
+### 1. Full Online Multiplayer (Server + PostgreSQL)
+GitHub Pages only serves static HTML/CSS/JS and cannot run the Express/Socket.IO server or PostgreSQL database. To host online multiplayer, accounts, friends, tournaments, and leaderboards:
+- Use **Publish** in AI Studio, or deploy `npm run start` to a Node.js host (e.g. Render, Railway, Cloud Run, Fly.io) with your PostgreSQL environment variables (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`).
+
+### 2. Static Website via GitHub Pages (Offline Local & VS AI Modes)
+This repo includes `.github/workflows/deploy-pages.yml`. In your GitHub repository:
+1. Open **Settings → Pages**.
+2. Set **Source** to **GitHub Actions**.
+3. Push to `main` (or run the workflow manually from the **Actions** tab).
+
+The static GitHub Pages build runs **Local Pass-and-Play (2–4 players)**, **VS AI (4 difficulties)**, custom rules, bilingual AR/EN RTL/LTR UI, themes, and sound effects with zero server required.
+

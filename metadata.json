@@ -1,0 +1,6 @@
+{
+  "name": "LUDO",
+  "description": "منصة ويب متكاملة للعبة اللودو الجماعية أونلاين، غرف خاصة، بطولات، ذكاء اصطناعي، وتصنيف عالمي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
